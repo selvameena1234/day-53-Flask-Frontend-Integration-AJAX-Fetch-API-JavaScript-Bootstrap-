@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Management System</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+</head>
+<body class="container mt-5">
+    <h2 class="text-center mb-4">Student Management System</h2>
+
+    <!-- Flash messages -->
+    <div id="flash-messages"></div>
+
+    <!-- Add Student Form -->
+    <div class="mb-3">
+        <input type="text" id="name" placeholder="Name" class="form-control mb-2">
+        <input type="number" id="age" placeholder="Age" class="form-control mb-2">
+        <input type="text" id="grade" placeholder="Grade" class="form-control mb-2">
+        <button class="btn btn-primary" onclick="addStudent()">Add Student</button>
+    </div>
+
+    <!-- Search -->
+    <input type="text" id="search" placeholder="Search..." class="form-control mb-3" onkeyup="searchStudent()">
+
+    <!-- Student Table -->
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Grade</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="student-table"></tbody>
+    </table>
+
+    <!-- Edit Modal -->
+    <div class="modal" tabindex="-1" id="editModal">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Edit Student</h5>
+            <button type="button" class="btn-close" onclick="closeModal()"></button>
+          </div>
+          <div class="modal-body">
+            <input type="text" id="edit-name" class="form-control mb-2">
+            <input type="number" id="edit-age" class="form-control mb-2">
+            <input type="text" id="edit-grade" class="form-control mb-2">
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+            <button class="btn btn-primary" onclick="updateStudent()">Save changes</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+        let students = [];
+        let editId = null;
+
+        // Load students on page load
+        window.onload = () => fetchStudents();
+
+        function fetchStudents() {
+            fetch('/students')
+            .then(res => res.json())
+            .then(data => {
+                students = data;
+                displayStudents(students);
+            });
+        }
+
+        function displayStudents(data) {
+            let table = document.getElementById('student-table');
+            table.innerHTML = '';
+            data.forEach(s => {
+                table.innerHTML += `
+                    <tr>
+                        <td>${s.id}</td>
+                        <td>${s.name}</td>
+                        <td>${s.age}</td>
+                        <td>${s.grade}</td>
+                        <td>
+                            <button class="btn btn-warning btn-sm" onclick="openEditModal(${s.id})">Edit</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteStudent(${s.id})">Delete</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function addStudent() {
+            let name = document.getElementById('name').value;
+            let age = document.getElementById('age').value;
+            let grade = document.getElementById('grade').value;
+
+            fetch('/add_student', {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, age, grade })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.error) alert(data.error);
+                else displayStudents(data.students);
+            });
+        }
+
+        function deleteStudent(id) {
+            fetch(`/delete_student/${id}`, { method: "DELETE" })
+            .then(res => res.json())
+            .then(data => displayStudents(data.students));
+        }
+
+        function openEditModal(id) {
+            editId = id;
+            let student = students.find(s => s.id === id);
+            document.getElementById('edit-name').value = student.name;
+            document.getElementById('edit-age').value = student.age;
+            document.getElementById('edit-grade').value = student.grade;
+            document.getElementById('editModal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        function updateStudent() {
+            let name = document.getElementById('edit-name').value;
+            let age = document.getElementById('edit-age').value;
+            let grade = document.getElementById('edit-grade').value;
+
+            fetch(`/update_student/${editId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, age, grade })
+            })
+            .then(res => res.json())
+            .then(data => {
+                displayStudents(data.students);
+                closeModal();
+            });
+        }
+
+        function searchStudent() {
+            let keyword = document.getElementById('search').value.toLowerCase();
+            let filtered = students.filter(s => 
+                s.name.toLowerCase().includes(keyword) ||
+                s.grade.toLowerCase().includes(keyword) ||
+                s.age.toString().includes(keyword)
+            );
+            displayStudents(filtered);
+        }
+    </script>
+</body>
+</html>

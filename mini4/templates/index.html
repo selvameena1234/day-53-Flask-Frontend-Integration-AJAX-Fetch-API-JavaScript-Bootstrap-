@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Stock Dashboard</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="container mt-5">
+    <h2 class="text-center mb-4">Real-Time Stock Price Dashboard</h2>
+
+    <!-- Search Stock -->
+    <div class="input-group mb-3">
+        <input type="text" id="symbol" class="form-control" placeholder="Enter Stock Symbol (e.g., AAPL)">
+        <button class="btn btn-primary" onclick="fetchStock()">Fetch Stock</button>
+    </div>
+
+    <!-- Flash Messages -->
+    <div id="flash-msg"></div>
+
+    <!-- Stock Info -->
+    <div id="stock-info" class="mb-3">
+        <h4 id="stock-symbol"></h4>
+        <p>Latest Price: $<span id="latest-price"></span></p>
+    </div>
+
+    <!-- Stock Chart -->
+    <canvas id="stockChart" height="100"></canvas>
+
+    <script>
+        let chart = null;
+
+        function fetchStock() {
+            const symbol = document.getElementById('symbol').value.toUpperCase();
+            if (!symbol) return alert("Enter a stock symbol");
+
+            fetch(`/stock/${symbol}`)
+            .then(res => res.json())
+            .then(data => {
+                if(data.error) {
+                    document.getElementById('flash-msg').innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+                    return;
+                }
+                document.getElementById('flash-msg').innerHTML = "";
+                document.getElementById('stock-symbol').innerText = data.symbol;
+                document.getElementById('latest-price').innerText = data.latest_price.toFixed(2);
+
+                const labels = data.history.map(item => item.time);
+                const prices = data.history.map(item => item.price);
+
+                if(chart) chart.destroy();
+
+                const ctx = document.getElementById('stockChart').getContext('2d');
+                chart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: `${data.symbol} Price`,
+                            data: prices,
+                            borderColor: 'rgba(75, 192, 192, 1)',
+                            tension: 0.2,
+                            fill: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            x: { display: true, title: { display: true, text: 'Time' } },
+                            y: { display: true, title: { display: true, text: 'Price ($)' } }
+                        }
+                    }
+                });
+            });
+        }
+
+        // Auto-refresh every 60 seconds
+        setInterval(() => {
+            if(document.getElementById('stock-symbol').innerText)
+                fetchStock();
+        }, 60000);
+    </script>
+</body>
+</html>
